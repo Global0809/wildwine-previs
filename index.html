@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WILDWINE · SEQ_01 · Previs Camera Solver</title>
+<meta name="description" content="Real-time previs and camera-solve viewer for WILDWINE SEQ_01.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<link rel="stylesheet" href="css/app.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+</head>
+<body>
+<div id="app">
+  <header id="menubar">
+    <div class="brand"><span class="logo">◆</span> WILDWINE <span class="dim">PREVIS STUDIO</span></div>
+    <nav class="menus">
+      <div class="menu"><span>View</span>
+        <div class="drop">
+          <a data-act="mode-camera">Camera view <kbd>C</kbd></a>
+          <a data-act="mode-witness">Witness 3D view <kbd>V</kbd></a>
+          <a data-act="present">Present full-screen <kbd>P</kbd></a>
+          <hr>
+          <a data-act="toggle-hud">Solver HUD <kbd>H</kbd></a>
+          <a data-act="toggle-wire">Wireframe overlay <kbd>W</kbd></a>
+          <a data-act="toggle-dof">Lens depth of field <kbd>D</kbd></a>
+          <a data-act="toggle-mist">Violet mist <kbd>M</kbd></a>
+        </div>
+      </div>
+      <div class="menu"><span>Playback</span>
+        <div class="drop">
+          <a data-act="play">Play / pause <kbd>Space</kbd></a>
+          <a data-act="restart">Play from top <kbd>Home</kbd></a>
+          <a data-act="step-back">Step back <kbd>←</kbd></a>
+          <a data-act="step-fwd">Step forward <kbd>→</kbd></a>
+          <hr>
+          <a data-act="speed-1">Speed 1.0×</a>
+          <a data-act="speed-0.5">Speed 0.5×</a>
+          <a data-act="speed-0.25">Speed 0.25× (slow-mo)</a>
+          <a data-act="toggle-loop">Loop <kbd>L</kbd></a>
+        </div>
+      </div>
+      <div class="menu"><span>Shots</span>
+        <div class="drop">
+          <a data-act="shot-1">SH01 — The Grip · 65mm <kbd>1</kbd></a>
+          <a data-act="shot-2">SH02 — The Back Opens · 50mm <kbd>2</kbd></a>
+          <a data-act="shot-3">SH03 — The Weight · 35mm <kbd>3</kbd></a>
+        </div>
+      </div>
+      <div class="menu"><span>Help</span>
+        <div class="drop">
+          <a data-act="help">Keyboard shortcuts <kbd>?</kbd></a>
+        </div>
+      </div>
+    </nav>
+    <div class="modes">
+      <button data-act="mode-camera" id="btn-cam" class="on">CAMERA</button>
+      <button data-act="mode-witness" id="btn-wit">WITNESS 3D</button>
+      <button data-act="present" class="accent">PRESENT ⛶</button>
+    </div>
+    <div class="pills">
+      <span class="pill live" id="pill-live">● IDLE</span>
+      <span class="pill" id="pill-fps">-- fps</span>
+      <span class="pill ok">SOLVER OK</span>
+    </div>
+  </header>
+
+  <aside id="left">
+    <section class="panel" id="outliner">
+      <div class="ph">OUTLINER <span class="count" id="obj-count"></span></div>
+      <div class="tree" id="tree"></div>
+    </section>
+    <section class="panel" id="props">
+      <div class="ph">PROPERTIES · ACTIVE CAMERA</div>
+      <div class="kv" id="camprops"></div>
+      <div class="slider">
+        <label>APERTURE <b id="fstop-v">f/1.2</b></label>
+        <input type="range" id="fstop" min="1" max="16" step="0.1" value="1.2">
+      </div>
+      <div class="ph sub">SELECTED OBJECT</div>
+      <div class="kv" id="selprops"><div class="muted">Click an object in the outliner</div></div>
+    </section>
+  </aside>
+
+  <main id="viewport">
+    <div id="stage">
+      <canvas id="gl"></canvas>
+      <div id="pp"></div>
+      <canvas id="hud"></canvas>
+    </div>
+    <div id="vp-tools">
+      <button data-act="toggle-hud" id="t-hud" class="on">HUD</button>
+      <button data-act="toggle-wire" id="t-wire">WIRE</button>
+      <button data-act="toggle-dof" id="t-dof" class="on">DOF</button>
+      <button data-act="toggle-mist" id="t-mist" class="on">MIST</button>
+    </div>
+  </main>
+
+  <aside id="right">
+    <section class="panel" id="solver">
+      <div class="ph">SOLVER · ACTIVE MODELS <span class="pill small" id="solver-state">IDLE</span></div>
+      <div id="optics"></div>
+      <canvas id="depthcv"></canvas>
+      <div id="eqs"></div>
+    </section>
+  </aside>
+
+  <section id="graphs" class="panel">
+    <div class="ph">GRAPH EDITOR · SOLVER CHANNELS <span class="muted">click or drag to scrub</span></div>
+    <canvas id="graphcv"></canvas>
+  </section>
+
+  <footer id="transport">
+    <div class="tbtns">
+      <button data-act="restart" title="Play from top">⏮</button>
+      <button data-act="step-back" title="Step back">◀︎</button>
+      <button data-act="play" id="btn-play" class="big" title="Play / pause">▶</button>
+      <button data-act="step-fwd" title="Step forward">▶︎</button>
+      <span class="sep"></span>
+      <button data-act="shot-1" class="shot s1">SH01</button>
+      <button data-act="shot-2" class="shot s2">SH02</button>
+      <button data-act="shot-3" class="shot s3">SH03</button>
+      <span class="sep"></span>
+      <select id="speed"><option value="1">1.0×</option><option value="0.5">0.5×</option><option value="0.25">0.25×</option></select>
+      <button data-act="toggle-loop" id="t-loop" class="on" title="Loop">⟳</button>
+    </div>
+    <canvas id="timeline"></canvas>
+    <div class="treadout"><div id="tc">00:00:00:00</div><div id="fr">F 0001 / 0192</div></div>
+  </footer>
+
+  <div id="statusbar">
+    <span id="st-left">Ready</span>
+    <span id="st-mid"></span>
+    <span id="st-right"></span>
+  </div>
+</div>
+
+<div id="loader">
+  <div class="lbox">
+    <div class="lt"><span class="logo">◆</span> WILDWINE · PREVIS STUDIO</div>
+    <div class="ls" id="load-msg">Initialising…</div>
+    <div class="lbar"><div id="load-bar"></div></div>
+  </div>
+</div>
+
+<div id="help" class="hidden">
+  <div class="hbox">
+    <div class="ph">KEYBOARD SHORTCUTS</div>
+    <table>
+      <tr><td><kbd>Space</kbd></td><td>Play / pause</td></tr>
+      <tr><td><kbd>Home</kbd></td><td>Play from top</td></tr>
+      <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Step one frame</td></tr>
+      <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Jump to shot</td></tr>
+      <tr><td><kbd>C</kbd> / <kbd>V</kbd></td><td>Camera view / witness 3D view</td></tr>
+      <tr><td><kbd>P</kbd></td><td>Present full-screen (Esc to exit)</td></tr>
+      <tr><td><kbd>H</kbd> <kbd>W</kbd> <kbd>D</kbd> <kbd>M</kbd></td><td>HUD · wireframe · depth of field · mist</td></tr>
+      <tr><td><kbd>L</kbd></td><td>Loop on / off</td></tr>
+    </table>
+    <button data-act="help">Close</button>
+  </div>
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
