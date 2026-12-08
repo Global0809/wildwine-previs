@@ -1,6 +1,6 @@
 // Camera-solve HUD drawn on a 2D canvas in a 2520x1080 design space mapped onto the camera frame.
 export const CY = [112, 232, 242], AM = [255, 182, 72], VI = [196, 150, 255], WH = [236, 241, 246],
-  DM = [140, 162, 172], RD = [255, 92, 92], PU = [214, 130, 255], BG = [6, 10, 14];
+  DM = [140, 162, 172], RD = [255, 92, 92], PU = [214, 130, 255], BG = [6, 10, 14], TG = [120, 240, 170];
 export const SHOT_COL = { 1: CY, 2: AM, 3: VI };
 export const W = 2520, H = 1080;
 const FAM = {
@@ -49,6 +49,10 @@ export class G {
     if (fill) { x.fillStyle = this.rgba(fill, fa); x.fill(); }
     if (outline) { x.strokeStyle = this.rgba(outline, oa); x.lineWidth = this.lw(w); x.stroke(); }
   }
+  arc(cx, cy, r, a0, a1, c, a = 255, w = 1) {
+    const x = this.c; x.beginPath(); x.arc(cx, cy, Math.max(r, 0.1), a0, a1);
+    x.strokeStyle = this.rgba(c, a); x.lineWidth = this.lw(w); x.stroke();
+  }
   font(key, size) {
     const bold = key === 'monob' ? 'bold ' : (key === 'lbl' ? '600 ' : '');
     return `${bold}${size}px ${key === 'lbl' ? FAM.lbl : FAM.mono}`;
@@ -74,11 +78,12 @@ export class G {
     this.rect(x0, y0, x1, y1, BG, a);
     const L = 12;
     for (const [cx, cy, dx, dy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]])
-      this.line([[cx, cy + dy * L], [cx, cy], [cx + dx * L, cy]], CY, 230, 1.6);
-    this.line([[x0, y0], [x1, y0]], CY, 60, 1);
+      this.line([[cx, cy + dy * L], [cx, cy], [cx + dx * L, cy]], WH, 215, 1.4);
+    this.line([[x0, y0], [x1, y0]], WH, 45, 1);
     if (title) {
-      this.text(x0 + 12, y0 + 9, title, 'lbl', 15, CY, 235);
-      this.line([[x0 + 12, y0 + 30], [x1 - 12, y0 + 30]], CY, 45, 1);
+      this.rect(x0 + 12, y0 + 13, x0 + 16, y0 + 23, WH, 230);
+      this.text(x0 + 24, y0 + 9, title, 'lbl', 15, WH, 235);
+      this.line([[x0 + 12, y0 + 30], [x1 - 12, y0 + 30]], WH, 30, 1);
     }
   }
 }
@@ -119,13 +124,13 @@ export function drawTrackers(g, st, k = 1, xlim = [20, W - 20], ylim = [20, H * 
     ['pod', 'POD.R  ·  14.6 kg', t >= 6.6 ? 'IMPACT B' : 'swing', PU, false],
     ['claw_L', 'CLAW.L', t >= 6.35 ? 'IMPACT A' : 'free', AM, false]];
   for (const [key, lab, sub0, col, up] of items) {
-    const p = st.proj(sol.world[key][i]);
+    const p = st.proj(st.P(sol.world[key]));
     if (p && p[0] > xlim[0] && p[0] < xlim[1] && p[1] > ylim[0] && p[1] < ylim[1]) {
       const sub = sub0 ?? (sid === 1 ? `d=${fx(p[2], 3)}m  dilation x${fx(sol.eye_scale[i], 2)}` : `d=${fx(p[2], 2)}m`);
       tracker(g, p, L.lens, lab, sub, col, k, up, top);
     }
   }
-  const p = st.proj(sol.fpt[i]);
+  const p = st.proj(st.P(sol.fpt, true));
   if (p && p[0] > xlim[0] && p[0] < xlim[1] && p[1] > ylim[0] && p[1] < ylim[1]) {
     const r = 22 * k;
     g.circle(p[0], p[1], r, WH, 200, null, 255, 1.2);
@@ -154,6 +159,7 @@ function drawBanner(g, st, y = 92, k = 1) {
   const { sol, i } = st;
   const t = sol.t[i], s = sol.shots[sol.shot[i] - 1], sf = i + 1 - s.f0;
   if (s.id > 1 && sf < 10) g.text(W / 2, y - 28 * k, `HARD CUT  »  SH0${s.id}  ·  ${s.lens}mm`, 'lbl', 30 * k, AM, 255 * (1 - sf / 10), 'mm');
+  if (s.id === 1 && st.loops > 0 && sf < 12) g.text(W / 2, y - 28 * k, `LOOP ${String(st.loops + 1).padStart(2, '0')}  »  SH01  ·  ${s.lens}mm  ·  SEAMLESS`, 'lbl', 30 * k, CY, 255 * (1 - sf / 12), 'mm');
   sol.events.forEach(([te, name], j) => {
     if (te <= t && t < te + 0.6 && te > 0.01) {
       const a = 255 * Math.sqrt(1 - (t - te) / 0.6);
@@ -170,37 +176,39 @@ function drawBanner(g, st, y = 92, k = 1) {
 function drawTitle(g, st, k = 1) {
   const { sol, i, L } = st;
   const t = sol.t[i], s = sol.shots[sol.shot[i] - 1];
-  g.text(40 * k, 34 * k, 'WILDWINE  //  SEQ_01  ·  BODY-HORROR PREVIS  ·  LIVE CAMERA SOLVE', 'lbl', 17 * k, DM, 240);
+  g.text(40 * k, 34 * k, 'AICANFEEL  //  WILDWINE  ·  SEQ_01  ·  BODY-HORROR PREVIS  ·  LIVE CAMERA SOLVE', 'lbl', 17 * k, DM, 240);
   g.text(40 * k, 58 * k, `SH0${s.id} — ${s.name}`, 'lbl', 48 * k, WH, 250);
   g.text(40 * k, 124 * k, `${fx(L.lens, 0)}mm  ·  f/${fx(L.N, 1)}  ·  21:9  ·  24 fps  ·  ${L.name}`, 'mono', 16 * k, CY, 240);
-  g.text(40 * k, 148 * k, `TC ${tc(t)}    FRAME ${String(i + 1).padStart(4, '0')}/${String(sol.nf).padStart(4, '0')}    SHOT FRAME ${String(i + 2 - s.f0).padStart(2, '0')}/${s.f1 - s.f0 + 1}`, 'mono', 16 * k, WH, 230);
+  g.text(40 * k, 148 * k, `T+ ${tc(st.tNow ?? t)}    FRAME ${String(i + 1).padStart(4, '0')}/${String(sol.nf).padStart(4, '0')}    SHOT FRAME ${String(i + 2 - s.f0).padStart(2, '0')}/${s.f1 - s.f0 + 1}`, 'mono', 16 * k, WH, 230);
   if (Math.floor(performance.now() / 500) % 2 === 0) g.circle(48 * k, 186 * k, 6 * k, null, 255, RD);
   g.text(60 * k, 186 * k, 'LIVE  ·  WEBGL VIEWPORT  ·  REAL-TIME', 'lbl', 14 * k, RD, 230, 'lm');
+  const T = st.tracks;
+  if (T) g.text(40 * k, 210 * k, `TRACKS ${String(T.n).padStart(3)}  ·  SOLVED ${String(T.solved).padStart(3)}  ·  BA RMS ${fx(T.err, 3)} px  ·  CYCLE ${String(st.loops + 1).padStart(2, '0')}`, 'mono', 13 * k, TG, 225, 'lm');
 }
 
 export function drawTimeline(g, st, x0, x1, y0, y1, k = 1) {
+  // mission-style timeline: progress rail, shot segments, event nodes (filled once passed)
   const { sol, i } = st;
-  const t = sol.t[i], T = sol.nf / sol.fps;
-  g.rect(x0, y0, x1, y1, BG, 135);
-  const TX = tv => x0 + 8 * k + tv / T * (x1 - x0 - 16 * k);
-  const sid = sol.shot[i];
+  const t = st.tNow ?? sol.t[i], T = sol.nf / sol.fps, sid = sol.shot[i];
+  g.rect(x0, y0, x1, y1, BG, 120);
+  const TX = tv => x0 + 10 * k + tv / T * (x1 - x0 - 20 * k);
+  const by = y0 + (y1 - y0) * 0.56;
   for (const s of sol.shots) {
     const a = (s.f0 - 1) / sol.fps, b = s.f1 / sol.fps, cur = s.id === sid;
-    g.rect(TX(a) + 1, y0 + 6 * k, TX(b) - 1, y0 + 22 * k, SHOT_COL[s.id], cur ? 95 : 38, SHOT_COL[s.id], cur ? 200 : 90);
-    g.text(TX(a) + 8 * k, y0 + 14 * k, `SH0${s.id}  ${s.name}  ·  ${s.lens}mm  ·  ${fx(b - a, 2)}s`, 'lbl', 13 * k, WH, cur ? 245 : 140, 'lm');
+    g.line([[TX(a) + 3, by], [TX(b) - 3, by]], cur ? SHOT_COL[s.id] : WH, cur ? 200 : 60, 1.4);
+    g.text(TX(a) + 4 * k, y0 + 7 * k, `SH0${s.id}  ${s.name}  ·  ${s.lens}MM`, 'lbl', 11.5 * k, cur ? WH : DM, cur ? 240 : 140, 'lm');
   }
-  for (const c of sol.cuts) {
-    g.line([[TX(c), y0 + 2], [TX(c), y1 - 2]], AM, 255, 2);
-    g.text(TX(c) + 4 * k, y1 - 4 * k, 'CUT', 'mono', 10 * k, AM, 230, 'ls');
-  }
-  sol.events.forEach(([te], j) => {
-    const x = TX(te), past = te <= t;
-    g.line([[x, y0 + 24 * k], [x, y0 + 33 * k]], past ? AM : DM, 230, 1.4);
-    g.text(x + 2 * k, y0 + 34 * k, `E${String(j + 1).padStart(2, '0')}`, 'mono', 9.5 * k, past ? AM : DM, 220);
+  g.line([[TX(0), by], [TX(t), by]], WH, 255, 2.4 * k);
+  for (const c of sol.cuts) g.line([[TX(c), by - 8 * k], [TX(c), by + 8 * k]], AM, 220, 1.4);
+  sol.events.forEach(([te, name], j) => {
+    const x = TX(te), past = te <= t, active = past && t < te + 0.6;
+    g.circle(x, by, (active ? 5.5 : 4) * k, active ? AM : WH, past ? 255 : 130, past ? (active ? AM : WH) : BG, 255, 1.2);
+    g.text(x, by + 9 * k, `E${String(j + 1).padStart(2, '0')}`, 'mono', 8.5 * k, active ? AM : past ? WH : DM, past ? 230 : 150, 'ma');
   });
   const x = TX(t);
-  g.poly([[x - 7 * k, y0 - 8 * k], [x + 7 * k, y0 - 8 * k], [x, y0 + 1]], WH, 255);
-  g.line([[x, y0], [x, y1]], WH, 255, 1.6);
+  g.circle(x, by, 8.5 * k, WH, 255, null, 255, 1.4);
+  g.circle(x, by, 2.6 * k, null, 255, WH);
+  g.text(x1 - 10 * k, y0 + 7 * k, `T+ ${tc(t)}`, 'mono', 11 * k, WH, 235, 'rm');
 }
 
 export function depthBar(g, st, x0, x1, by, k = 1) {
@@ -283,25 +291,28 @@ export function graphDefs(sol, i) {
   return [['CAMERA SPEED |v|', 'm/s', [sol.speed], 0, 5.5, fx(sol.speed[i], 2), [CY]],
     ['FOCUS DISTANCE s_f  +  DOF', 'm', [sol.focus], 0, 3.2, fx(sol.focus[i], 3), [WH]],
     ['ANGULAR VELOCITY ω', '°/s', [sol.omega], 0, sol.omax, fx(sol.omega[i], 1), [AM]],
-    ['PLATE OPENING θ(t)  ·  FIBER λ', 'rad', [...sol.plates, sol.lam.map(v => v / 3)], 0, 1.15, fx(sol.pmax[i], 2), [...Array(8).fill(CY), RD]]];
+    ['PLATE OPENING θ(t)  ·  FIBER λ', 'rad', [...sol.plates, sol.lam3], 0, 1.15, fx(sol.pmax[i], 2), [...Array(8).fill(CY), RD]],
+    ['ACCELERATION |a|  ·  JERK', 'm/s²', [sol.acc], 0, 30, fx(sol.acc[i], 1), [PU]],
+    ['EYE DILATION  ·  RESPIRATION', '×', [sol.eye_scale, sol.breathS], 0.85, 1.52, fx(sol.eye_scale[i], 2), [VI, CY]]];
 }
+export const graphCount = w => (w >= 1150 ? 6 : w >= 700 ? 4 : 3);
 
-export function drawGraph(g, sol, i, gi, x0, y0, x1, y1, bgA = 115) {
-  const t = sol.t[i], T = sol.nf / sol.fps;
+export function drawGraph(g, sol, i, gi, x0, y0, x1, y1, bgA = 115, tNow = null) {
+  const t = tNow ?? sol.t[i], T = sol.nf / sol.fps;
   const [title, unit, series, lo, hi, cur, cols] = graphDefs(sol, i)[gi];
   g.rect(x0, y0, x1, y1, BG, bgA);
-  g.line([[x0, y0], [x0 + 14, y0]], CY, 230, 1.6);
-  g.line([[x0, y0], [x0, y0 + 14]], CY, 230, 1.6);
+  g.line([[x0, y0], [x0 + 14, y0]], WH, 220, 1.4);
+  g.line([[x0, y0], [x0, y0 + 14]], WH, 220, 1.4);
   const val = `${cur} ${unit}`, room = x1 - x0 - 30 - g.tw(val, 'monob', 14);
   let ttl = title;                                   // narrow panels: drop the " · subtitle", then ellipsize
   if (g.tw(ttl, 'lbl', 13) > room) ttl = ttl.split('  ·  ')[0].split(' · ')[0];
   while (ttl.length > 4 && g.tw(ttl, 'lbl', 13) > room) ttl = ttl.slice(0, -2) + '…';
-  g.text(x0 + 10, y0 + 6, ttl, 'lbl', 13, DM, 240);
+  g.text(x0 + 10, y0 + 6, ttl, 'lbl', 13, WH, 215);
   g.text(x1 - 10, y0 + 5, val, 'monob', 14, cols[0], 250, 'ra');
   const px0 = x0 + 8, px1 = x1 - 8, py0 = y0 + 28, py1 = y1 - 8;
   const X = tv => px0 + tv / T * (px1 - px0);
   const Y = v => py1 - (Math.min(Math.max(v, lo), hi) - lo) / (hi - lo) * (py1 - py0);
-  for (let j = 1; j < 4; j++) { const yy = py0 + (py1 - py0) * j / 4; g.line([[px0, yy], [px1, yy]], CY, 18, 1); }
+  for (let j = 1; j < 4; j++) { const yy = py0 + (py1 - py0) * j / 4; g.line([[px0, yy], [px1, yy]], WH, 14, 1); }
   for (const c of sol.cuts) g.dline([X(c), py0], [X(c), py1], AM, 130, 1, 3, 3);
   const tt = sol.t;
   if (gi === 1) for (const s of sol.shots) {
@@ -390,18 +401,28 @@ export function drawCameraHUD(ctx, cssW, cssH, st) {
     drawTitle(g, st);
     drawGuides(g);
     drawBanner(g, st);
+    drawSkeleton(g, st, st.proj, 1, 0.75);
+    drawTrackCloud(g, st, 1, [480, 1990], [230, 860]);
     drawTrackers(g, st, 1, [480, 1990], [20, H * 0.8], 140);
     drawLeft(g, st);
     drawMinimap(g, st);
-    const gw = (2480 - 40 - 48) / 4;
-    for (let k = 0; k < 4; k++) drawGraph(g, st.sol, st.i, k, 40 + k * (gw + 16), 880, 40 + k * (gw + 16) + gw, 990);
+    if (st.gizmo) drawGizmo(g, 545, 805, 36, st.gizmo, 1);
+    drawGauges(g, st, 1660, 790, 46, 118, 1);
+    drawBrand(g, 2480, 17, 1, 225);
+    const gw = (2480 - 40 - 5 * 14) / 6;
+    for (let k = 0; k < 6; k++) drawGraph(g, st.sol, st.i, k, 40 + k * (gw + 14), 880, 40 + k * (gw + 14) + gw, 990, 115, st.tNow);
     drawTimeline(g, st, 40, 2480, 1002, 1046);
   } else {
     const k = Math.min(1.9, Math.max(1, 1500 / Math.max(cssW, 1)));
     drawTitle(g, st, k * 0.82);
     drawGuides(g, k);
     drawBanner(g, st, 60 * k, k * 0.85);
+    drawSkeleton(g, st, st.proj, k * 0.85, 0.75);
+    drawTrackCloud(g, st, k * 0.85, [20, W - 20], [250 * k, H - 90 * k]);
     drawTrackers(g, st, k * 0.85, [20, W - 20], [20, H - 170 * k], 60 * k + 40 * k);
+    if (st.gizmo) drawGizmo(g, W - 90 * k, H - 150 * k, 34 * k, st.gizmo, k * 0.85);
+    drawGauges(g, st, 90 * k, H - 160 * k, 38 * k, 105 * k, k * 0.85);
+    drawBrand(g, W - 40 * k, 120 * k, k * 0.85, 210);
     const { L, sol, i } = st;
     const rows = [`FOCUS ${fx(L.focus, 3, 6)} m   DOF ${fx((L.far - L.near) * 1000, 1, 6)} mm`,
       `NEAR  ${fx(L.near, 3, 6)} m   FAR ${fx(L.far, 3, 6)} m`,
@@ -414,7 +435,15 @@ export function drawCameraHUD(ctx, cssW, cssH, st) {
 export function drawWitnessHUD(ctx, cssW, cssH, st) {
   const g = new G(ctx, 1, 0, 0);
   const { sol, i, L } = st;
-  g.text(16, 16, 'WITNESS  ·  REAL-TIME 3D  ·  ORBIT: drag   PAN: right-drag   ZOOM: wheel', 'lbl', 15, CY, 240);
+  drawSkeleton(g, st, st.projFree, 1, 0.9);
+  drawTrackCloud(g, st, 0.8, [0, cssW], [0, cssH], false);
+  for (let f = 0; f < sol.nf; f += 12) {
+    const p = st.projFree(sol.cam[f]);
+    if (p) { g.circle(p[0], p[1], 2.5, null, 255, SHOT_COL[sol.shot[f]]); g.text(p[0] + 5, p[1] + 4, `F${String(f + 1).padStart(3, '0')}`, 'mono', 9.5, DM, 200, 'lt'); }
+  }
+  if (st.gizmo) drawGizmo(g, cssW - 60, cssH - 70, 30, st.gizmo, 0.9);
+  drawBrand(g, cssW - 16, 18, 0.9, 210);
+  g.text(16, 16, 'WITNESS  ·  REAL-TIME 3D  ·  ORBIT: drag   PAN: right-drag   ZOOM: wheel', 'lbl', 15, WH, 240);
   g.text(16, 38, `ACTIVE ${L.name}   T(${sg(L.posB[0], 2)}, ${sg(L.posB[1], 2)}, ${sg(L.posB[2], 2)})   s_f ${fx(L.focus, 3)} m   F ${String(i + 1).padStart(4, '0')}`, 'mono', 12, WH, 220);
   for (const s of sol.shots) {
     const p = st.projFree(sol.cam[s.f0 - 1]);
@@ -431,4 +460,139 @@ export function drawWitnessHUD(ctx, cssW, cssH, st) {
     g.line([[16, ly + j * 17], [34, ly + j * 17]], c, 255, 2.5);
     g.text(42, ly + j * 17, s, 'mono', 11, WH, 215, 'lm');
   });
+}
+
+// ------------------------------------------------------------------ v2 overlays
+const BONES = [['crown', 'head'], ['head', 'eye'], ['head', 'chest'], ['chest', 'pelvis'], ['chest', 'knuck_L'], ['knuck_L', 'claw_L'],
+  ['chest', 'pod'], ['chest', 'plate_L1'], ['plate_L1', 'plate_L4'], ['pelvis', 'plate_L4']];
+const JLAB = { crown: 'J_CROWN', head: 'J_HEAD', eye: 'J_EYE', chest: 'J_SPINE_03', pelvis: 'J_ROOT', knuck_L: 'IK_ARM.L',
+  claw_L: 'EFF_CLAW.L', pod: 'J_POD.R', plate_L1: 'J_PLATE_L1', plate_L4: 'J_RIDGE_L4' };
+
+/** IK rig overlay: bones between the solved joints, projected through the active view. */
+export function drawSkeleton(g, st, proj, k = 1, op = 1) {
+  const pts = {};
+  for (const key of Object.keys(JLAB)) pts[key] = proj(st.P(key === 'pelvis' ? st.sol.pelvis : st.sol.world[key]));
+  for (const [a, b] of BONES) {
+    const p = pts[a], q = pts[b];
+    if (!p || !q) continue;
+    g.line([[p[0], p[1]], [q[0], q[1]]], [0, 0, 0], 120 * op, 3.4 * k);
+    g.line([[p[0], p[1]], [q[0], q[1]]], WH, 170 * op, 1.1 * k);
+  }
+  let j = 0;
+  for (const [key, p] of Object.entries(pts)) {
+    if (!p) continue;
+    g.circle(p[0], p[1], 5.5 * k, WH, 230 * op, [8, 8, 10], 170 * op, 1.2);
+    g.circle(p[0], p[1], 1.8 * k, null, 255, VI, 255 * op);
+    if (j++ % 2 === 0) g.text(p[0] + 9 * k, p[1] - 7 * k, JLAB[key], 'mono', 10 * k, WH, 175 * op, 'ld');
+  }
+}
+
+/** Matchmove-style 2D feature tracks: crosses, short motion trails, IDs; colour = solve quality. */
+export function drawTrackCloud(g, st, k = 1, xlim = [0, W], ylim = [0, H], trails = true) {
+  const T = st.tracks;
+  if (!T) return;
+  const s = 4.2 * k;
+  for (const p of T.pts) {
+    if (!p.face || p.x < xlim[0] || p.x > xlim[1] || p.y < ylim[0] || p.y > ylim[1]) continue;
+    const col = p.q < 0.06 ? RD : p.q < 0.2 ? AM : TG;
+    if (trails && p.hist.length > 1) g.line([...p.hist, [p.x, p.y]], col, 75, 1);
+    g.line([[p.x - s, p.y], [p.x + s, p.y]], col, 215, 1.1);
+    g.line([[p.x, p.y - s], [p.x, p.y + s]], col, 215, 1.1);
+    if (p.id % 9 === 0) g.text(p.x + 6 * k, p.y - 5 * k, `T${String(p.id).padStart(3, '0')}  ${fx(p.e, 2)}`, 'mono', 9.5 * k, col, 165, 'ld');
+  }
+}
+
+/** View-orientation gizmo (world axes as seen from the active camera). */
+export function drawGizmo(g, cx, cy, r, ax, k = 1) {
+  g.circle(cx, cy, r + 10 * k, WH, 70, BG, 130, 1);
+  for (const [x, y, z, lab, col] of [...ax].sort((a, b) => a[2] - b[2])) {
+    const ex = cx + x * r, ey = cy + y * r, a = z < 0 ? 110 : 255;
+    g.line([[cx, cy], [ex, ey]], col, a, 1.8 * k);
+    g.circle(ex, ey, 7.5 * k, null, 255, col, a);
+    g.text(ex, ey + 0.5 * k, lab, 'lbl', 10 * k, BG, 255, 'mm');
+  }
+  g.circle(cx, cy, 2 * k, null, 255, WH);
+}
+
+/** Telemetry dial (270° sweep): thin track, live arc, big readout. */
+export function drawGauge(g, cx, cy, r, v, vmax, title, unit, dec, k = 1, col = WH) {
+  const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25, f = Math.max(0, Math.min(1, v / vmax));
+  g.arc(cx, cy, r, a0, a1, WH, 45, 2.2 * k);
+  for (let j = 0; j <= 10; j++) {
+    const a = a0 + (a1 - a0) * j / 10, c = Math.cos(a), sn = Math.sin(a), L = j % 5 ? 4 : 8;
+    g.line([[cx + c * (r + 5 * k), cy + sn * (r + 5 * k)], [cx + c * (r + (5 + L) * k), cy + sn * (r + (5 + L) * k)]], WH, j % 5 ? 70 : 150, 1);
+  }
+  if (f > 0.002) g.arc(cx, cy, r, a0, a0 + (a1 - a0) * f, col, 255, 2.6 * k);
+  const ea = a0 + (a1 - a0) * f;
+  g.circle(cx + Math.cos(ea) * r, cy + Math.sin(ea) * r, 3.2 * k, null, 255, col);
+  g.text(cx, cy - 3 * k, fx(v, dec), 'lbl', 25 * k, WH, 250, 'mm');
+  g.text(cx, cy + 17 * k, unit, 'mono', 10 * k, DM, 230, 'mm');
+  g.text(cx, cy + r + 18 * k, title, 'lbl', 11.5 * k, WH, 215, 'mm');
+}
+
+export function drawGauges(g, st, cx0, cy, r, gap, k = 1) {
+  const { sol, i, L } = st;
+  drawGauge(g, cx0, cy, r, sol.speed[i], 6, 'CAM SPEED', 'M/S', 2, k, CY);
+  drawGauge(g, cx0 + gap, cy, r, L.focus, 3.2, 'FOCUS', 'M', 3, k, WH);
+  drawGauge(g, cx0 + 2 * gap, cy, r, Math.min(sol.omega[i], 99.9), 100, 'ANG VEL', '°/S', 1, k, AM);
+}
+
+/** Brand mark: ring with a pulse line, then the tracked wordmark. */
+export function drawBrand(g, x, y, k = 1, a = 230, anchor = 'r') {
+  const word = 'A I C A N F E E L', ww = g.tw(word, 'lbl', 13 * k), r = 8 * k;
+  const x0 = anchor === 'r' ? x - ww - 2 * r - 10 * k : x;
+  const cx = x0 + r, cy = y;
+  g.circle(cx, cy, r, WH, a, null, 255, 1.3);
+  g.line([[cx - r * 0.8, cy], [cx - r * 0.3, cy], [cx - r * 0.1, cy - r * 0.6], [cx + r * 0.15, cy + r * 0.55], [cx + r * 0.35, cy], [cx + r * 0.8, cy]], WH, a, 1.3);
+  g.text(cx + r + 9 * k, cy + 0.5 * k, word, 'lbl', 13 * k, WH, a, 'lm');
+}
+
+// ------------------------------------------------------------------ scopes (computed from the rendered frame)
+const _wcv = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+const _vcv = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+let _wimg = null, _vimg = null;
+const VEC_TARGETS = [['R', [0.75, 0, 0]], ['MG', [0.75, 0, 0.75]], ['B', [0, 0, 0.75]], ['CY', [0, 0.75, 0.75]], ['G', [0, 0.75, 0]], ['YL', [0.75, 0.75, 0]]]
+  .map(([n, [r, gg, b]]) => { const y = 0.2126 * r + 0.7152 * gg + 0.0722 * b; return [n, (b - y) / 1.8556, (r - y) / 1.5748]; });
+
+export function drawScopes(ctx, cssW, cssH, sc) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  const g = new G(ctx, 1, 0, 0, false);
+  const pad = 10, top = 24, bot = cssH - 22, hh = bot - top;
+  const vw = Math.min(hh, (cssW - 3 * pad) * 0.42), ww = cssW - 3 * pad - vw;
+  g.text(pad, 7, 'LUMA WAVEFORM  ·  IRE', 'lbl', 11, WH, 220);
+  g.text(2 * pad + ww, 7, 'VECTORSCOPE  ·  ×2', 'lbl', 11, WH, 220);
+  g.rect(pad, top, pad + ww, bot, [0, 0, 0], 255, WH, 40);
+  for (const v of [0, 25, 50, 75, 100]) {
+    const y = bot - v / 100 * hh;
+    g.line([[pad, y], [pad + ww, y]], WH, v % 50 ? 22 : 40, 1);
+    g.text(pad + 3, y - 1, `${v}`, 'mono', 8.5, DM, 200, 'ld');
+  }
+  const vcx = 2 * pad + ww + vw / 2, vcy = top + hh / 2, vr = vw / 2 - 2;
+  g.circle(vcx, vcy, vr, WH, 45, [0, 0, 0], 255, 1);
+  g.circle(vcx, vcy, vr * 0.5, WH, 18, null, 255, 1);
+  g.line([[vcx - vr, vcy], [vcx + vr, vcy]], WH, 22, 1); g.line([[vcx, vcy - vr], [vcx, vcy + vr]], WH, 22, 1);
+  const sk = 123 * Math.PI / 180;
+  g.line([[vcx, vcy], [vcx + Math.cos(sk) * vr, vcy - Math.sin(sk) * vr]], AM, 90, 1);
+  if (!sc) return;
+  if (!_wimg) { _wcv.width = 160; _wcv.height = 64; _wimg = _wcv.getContext('2d').createImageData(160, 64); _vcv.width = 72; _vcv.height = 72; _vimg = _vcv.getContext('2d').createImageData(72, 72); }
+  const wd = _wimg.data, wm = sc.waveMax * 0.22 || 1;
+  for (let x = 0; x < 160; x++) for (let l = 0; l < 64; l++) {
+    const v = Math.min(1, sc.wave[x * 64 + l] / wm), o = ((63 - l) * 160 + x) * 4;
+    wd[o] = 130; wd[o + 1] = 245; wd[o + 2] = 185; wd[o + 3] = v > 0 ? 40 + 215 * v : 0;
+  }
+  _wcv.getContext('2d').putImageData(_wimg, 0, 0);
+  const vd = _vimg.data, vm = sc.vecMax * 0.18 || 1;
+  for (let j = 0; j < 72 * 72; j++) { const v = Math.min(1, sc.vec[j] / vm), o = j * 4; vd[o] = 205; vd[o + 1] = 190; vd[o + 2] = 255; vd[o + 3] = v > 0 ? 50 + 205 * v : 0; }
+  _vcv.getContext('2d').putImageData(_vimg, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(_wcv, pad, top, ww, hh);
+  ctx.save(); ctx.beginPath(); ctx.arc(vcx, vcy, vr, 0, Math.PI * 2); ctx.clip();
+  ctx.drawImage(_vcv, vcx - vr, vcy - vr, vr * 2, vr * 2); ctx.restore();
+  for (const [n, cb, cr] of VEC_TARGETS) {
+    const px = vcx + cb * 2 * vr * 1.2, py = vcy - cr * 2 * vr * 1.2;
+    g.rect(px - 4, py - 4, px + 4, py + 4, null, 255, WH, 120);
+    g.text(px + 6, py, n, 'mono', 8, DM, 210, 'lm');
+  }
+  const s = sc.stats;
+  g.text(pad, cssH - 7, `LUMA μ ${fx(s.mean, 3)}  σ ${fx(s.std, 3)}   CLIP ${fx(s.clip, 2)}%   SAT ${fx(s.sat, 3)}   HUE ${fx(s.hue, 0)}°`, 'mono', 10, WH, 210, 'ls');
 }

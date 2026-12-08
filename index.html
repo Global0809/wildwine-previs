@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WILDWINE · SEQ_01 · Previs Camera Solver</title>
-<meta name="description" content="Real-time previs and camera-solve viewer for WILDWINE SEQ_01.">
+<title>AICANFEEL · WILDWINE SEQ_01 · Previs Studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Crect width=%2724%27 height=%2724%27 fill=%27black%27/%3E%3Ccircle cx=%2712%27 cy=%2712%27 r=%279.5%27 fill=%27none%27 stroke=%27white%27 stroke-width=%271.6%27/%3E%3Cpolyline points=%274,12 8,12 10,6.5 13,17.5 15,12 20,12%27 fill=%27none%27 stroke=%27white%27 stroke-width=%271.6%27/%3E%3C/svg%3E">
+<meta name="description" content="AICANFEEL · real-time previs and camera-solve studio for WILDWINE SEQ_01.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500;600&family=Barlow+Condensed:wght@400;500;600&family=Michroma&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <link rel="stylesheet" href="css/app.css">
 <script type="importmap">
@@ -21,7 +22,7 @@
 <body>
 <div id="app">
   <header id="menubar">
-    <div class="brand"><span class="logo">◆</span> WILDWINE <span class="dim">PREVIS STUDIO</span></div>
+    <div class="brand"><svg class="mark" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2" fill="none" stroke="currentColor" stroke-width="1.4"/><polyline points="3.6,12 8,12 10,6.5 13,17.5 15,12 20.4,12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></svg><span class="word">AICANFEEL</span><span class="bsep"></span><span class="proj">WILDWINE</span><span class="dim">PREVIS STUDIO</span></div>
     <nav class="menus">
       <div class="menu"><span>View</span>
         <div class="drop">
@@ -109,13 +110,16 @@
       <div class="ph">SOLVER · ACTIVE MODELS <span class="pill small" id="solver-state">IDLE</span></div>
       <div id="optics"></div>
       <canvas id="depthcv"></canvas>
+      <pre id="matrix"></pre>
       <div id="eqs"></div>
+      <div class="ph sub" id="log-h">SOLVER LOG <span class="muted">live</span></div>
+      <div id="log"></div>
     </section>
   </aside>
 
   <section id="graphs" class="panel">
-    <div class="ph">GRAPH EDITOR · SOLVER CHANNELS <span class="muted">click or drag to scrub</span></div>
-    <canvas id="graphcv"></canvas>
+    <div class="ph">GRAPH EDITOR · SOLVER CHANNELS <span class="muted">click or drag to scrub</span><span class="count">SCOPES · LIVE FRAME ANALYSIS</span></div>
+    <div class="grow"><canvas id="graphcv"></canvas><canvas id="scopecv"></canvas></div>
   </section>
 
   <footer id="transport">
@@ -137,15 +141,18 @@
   </footer>
 
   <div id="statusbar">
-    <span id="st-left">Ready</span>
+    <span id="st-left">READY</span>
     <span id="st-mid"></span>
     <span id="st-right"></span>
+    <span class="st-brand">© AICANFEEL</span>
   </div>
 </div>
 
 <div id="loader">
   <div class="lbox">
-    <div class="lt"><span class="logo">◆</span> WILDWINE · PREVIS STUDIO</div>
+    <div class="lmark"><svg class="mark" width="54" height="54" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2" fill="none" stroke="currentColor" stroke-width="1.4"/><polyline points="3.6,12 8,12 10,6.5 13,17.5 15,12 20.4,12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></svg></div>
+    <div class="lword">AICANFEEL</div>
+    <div class="lt">WILDWINE · SEQ_01 · PREVIS STUDIO</div>
     <div class="ls" id="load-msg">Initialising…</div>
     <div class="lbar"><div id="load-bar"></div></div>
   </div>
@@ -153,7 +160,7 @@
 
 <div id="help" class="hidden">
   <div class="hbox">
-    <div class="ph">KEYBOARD SHORTCUTS</div>
+    <div class="ph"><svg class="mark" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2" fill="none" stroke="currentColor" stroke-width="1.4"/><polyline points="3.6,12 8,12 10,6.5 13,17.5 15,12 20.4,12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></svg> AICANFEEL · KEYBOARD SHORTCUTS</div>
     <table>
       <tr><td><kbd>Space</kbd></td><td>Play / pause</td></tr>
       <tr><td><kbd>Home</kbd></td><td>Play from top</td></tr>
